@@ -30,8 +30,6 @@ if (-not (Test-Path $ScriptDir)) {
 $items = @()
 if ($Probe) {
     $items += @{ Src = 'probe\FontResizer_probe.anm2'; Dst = $subDir }
-    $items += @{ Src = 'probe\FontResizer_probe_sub.lua'; Dst = $subDir }
-    $items += @{ Src = 'probe\FontResizer_probe_root.lua'; Dst = $ScriptDir }
 } else {
     foreach ($pattern in 'script\*.anm2', 'src\*.lua') {
         Get-ChildItem (Join-Path $repo $pattern) -ErrorAction SilentlyContinue | ForEach-Object {
@@ -58,6 +56,12 @@ foreach ($item in $items) {
         Copy-Item $src $dst -Force
         Write-Host "配置: $dst"
     }
+}
+
+$probeLog = Join-Path $subDir 'FontResizer_probe.log'
+if ($Remove -and $Probe -and (Test-Path $probeLog)) {
+    Remove-Item $probeLog
+    Write-Host "削除: $probeLog"
 }
 
 if ($Remove -and (Test-Path $subDir) -and -not (Get-ChildItem $subDir)) {

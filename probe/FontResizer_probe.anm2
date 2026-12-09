@@ -74,13 +74,6 @@ log("script_path", obj.getinfo("script_path"))
 log("multi_object", obj.getoption("multi_object"), "index", obj.index, "num", obj.num)
 log("script_name(-1)", show(obj.getoption("script_name", -1)))
 
--- V8: requireで読み込めるモジュールの配置場所
-for _, name in ipairs({ "FontResizer_probe_root", "FontResizer_probe_sub" }) do
-    local ok, m = pcall(require, name)
-    log("V8 require", name, ok, ok and m.where or m)
-end
-log("V8 package.path", package.path)
-
 -- V2: テキストオブジェクトの設定値
 local v = {}
 for _, key in ipairs(KEYS) do
@@ -129,15 +122,11 @@ end
 log("load text", show(text))
 
 log_obj("V6 before load")
-log("V5 layout", pcall(obj.load, "text.layout", text, nil, nil, align))
+-- speed, time は省略時以外 nil を渡せない (number expected)
+log("V5 layout", pcall(obj.load, "text.layout", text, speed, obj.time, align))
 
 -- V1: テキストオブジェクトのフィルタ効果から obj.load("text") が使えるか
-local called, ok
-if speed > 0 then
-    called, ok = pcall(obj.load, "text", text, speed, obj.time, align)
-else
-    called, ok = pcall(obj.load, "text", text, nil, nil, align)
-end
+local called, ok = pcall(obj.load, "text", text, speed, obj.time, align)
 log("V1 obj.load", called and "returned" or "raised error", show(ok))
 log_obj("V6 after load")
 log("V9 script_time(ms)", obj.getinfo("script_time"))

@@ -41,7 +41,11 @@ end
 
 -- テキストオブジェクト以外・個別オブジェクト・スクリプトを含むテキストは対象外 (SPEC 3章・8章)
 local text = value("テキスト")
-if type(text) ~= "string" or obj.getoption("multi_object") or core.has_script(text) then
+if type(text) ~= "string" or obj.getoption("multi_object") then
+    return
+end
+text = core.unescape(text)
+if core.has_script(text) then
     return
 end
 

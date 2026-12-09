@@ -75,6 +75,24 @@ describe("tokenize", function()
     end)
 end)
 
+describe("unescape", function()
+    it("\\n を改行に戻す", function()
+        assert.are.equal("年齢確認のためログインして\nください", core.unescape("年齢確認のためログインして\\nください"))
+    end)
+
+    it("\\t, \\\\ を戻す", function()
+        assert.are.equal("a\tb\\c", core.unescape("a\\tb\\\\c"))
+    end)
+
+    it("\\\\n は \\ と n", function()
+        assert.are.equal("\\n", core.unescape("\\\\n"))
+    end)
+
+    it("未知のエスケープと末尾の \\ はそのまま", function()
+        assert.are.equal("C:\\Users\\", core.unescape("C:\\Users\\"))
+    end)
+end)
+
 describe("has_script", function()
     it("<? を含むか", function()
         assert.is_true(core.has_script("a<?mes('x')?>"))

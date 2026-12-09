@@ -138,6 +138,14 @@ function M.tokenize(text)
     return tokens
 end
 
+local UNESCAPE = { n = "\n", t = "\t", r = "\r", ["\\"] = "\\" }
+
+-- obj.getvalue() はエイリアスファイルと同じ形式でテキストを返す (改行が "\n" の2文字になる) ため元に戻す。
+-- 未知の "\x" はそのまま残す
+function M.unescape(text)
+    return (text:gsub("\\(.)", function(c) return UNESCAPE[c] end))
+end
+
 function M.has_script(text)
     return find(text, "<?", 1, true) ~= nil
 end

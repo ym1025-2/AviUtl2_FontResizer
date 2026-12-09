@@ -1,0 +1,9 @@
+# AviUtl2本体から取得した仕様書(再配布しない)
+.au2_spec/
+
+# OS / エディタ
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+*.bak

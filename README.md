@@ -1,0 +1,2 @@
+# AviUtl2_FontResizer
+文字種毎にフォントサイズを変更するAviUtl2向けスクリプト

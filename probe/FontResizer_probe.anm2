@@ -1,6 +1,6 @@
 --label:装飾
 --information:FontResizer 実機検証用 (開発用)
---select@mode:検証モード=1,何もしない=0,元テキストを再描画=1,サイズ混在テスト=2,ふりがなテスト=3
+--select@mode:検証モード=1,何もしない=0,元テキストを再描画=1,サイズ混在テスト=2,ふりがなテスト=3,ふりがな追加テスト=4,スクリプト再現テスト=5
 --check@dolog:ログ出力,1
 
 -- docs/SPEC.md 9章の検証項目(V1〜V10)を確認するためのスクリプト。
@@ -10,6 +10,11 @@
 local TAG = "[FontResizer_probe]"
 local LOG_FILE = (obj.getinfo("script_path") or "") .. "\\FontResizer_probe.log"
 
+-- 同じ状態での再描画ではログを出さない
+local state_key = table.concat({ mode, obj.frame, obj.index, tostring(obj.getvalue("テキスト", "テキスト")) }, "\0")
+local quiet = (FontResizer_probe_last == state_key)
+FontResizer_probe_last = state_key
+
 local function show(v)
     if type(v) == "string" then
         return string.format("%q", v) .. "(string)"
@@ -18,7 +23,7 @@ local function show(v)
 end
 
 local function log(...)
-    if not dolog then return end
+    if not dolog or quiet then return end
     local parts = { "@info", TAG }
     for i = 1, select("#", ...) do
         parts[#parts + 1] = tostring((select(i, ...)))
@@ -110,7 +115,7 @@ elseif mode == 2 then
         "B:ああ<s" .. half .. ">ああgy<s>ああ",
         "C:<?mes('MES_OK')?><?print('@info','" .. TAG .. " V7 script in obj.load executed')?>",
     }, "\n")
-else
+elseif mode == 3 then
     local half = size * 0.5
     text = table.concat({
         "A:</>漢字<!>かんじ</>",
@@ -118,6 +123,40 @@ else
         "C:</>漢字<!><s" .. half .. ">かんじ<s></>",
         "D:</>漢字<!+>かんじ</>",
     }, "\n")
+elseif mode == 4 then
+    -- ルビ内のサイズ指定は表示が崩れる(モード3)。ブロックの外・親文字側に置いた場合を確認する
+    local half = "<s" .. size * 0.5 .. ">"
+    text = table.concat({
+        "E:" .. half .. "</>漢字<!>かんじ</><s>後",     -- ブロックの前
+        "F:</>" .. half .. "漢字<!>かんじ</><s>後",     -- 親文字の先頭、戻しはブロックの後
+        "G:</>漢" .. half .. "字<!>かんじ</><s>後",     -- 親文字の途中
+        "H:</>漢字" .. half .. "<!>かんじ</><s>後",     -- 親文字の末尾
+        "I:</>漢字<!>かん<s" .. size .. ">じ</>後",     -- ルビ内に同じサイズの指定
+    }, "\n")
+else
+    -- V7: obj.load は <?…?> を実行しないため、スクリプトを自前で実行して mes() の出力に置き換える。
+    -- obj への書き込みは代理テーブルに留め、元のオブジェクトに影響させない
+    text = table.concat({
+        "A:<?mes('MES_OK')?>|<?=1+2?>|<?=string.format('%03d',obj.frame)?>",
+        "B:<?obj.mes('OBJ_MES')?>|<?obj.ox = obj.ox + 100?>after",
+        "C:<?=undefined_func()?>|error",
+    }, "\n")
+    log("V7 before expand", show(text))
+    text = text:gsub("<%?(=?)(.-)%?>", function(eq, code)
+        local out = {}
+        local function mes(s) out[#out + 1] = tostring(s) end
+        local proxy = setmetatable({ mes = mes }, { __index = obj })
+        local env = setmetatable({ obj = proxy, mes = mes }, { __index = _G })
+        local chunk, err = loadstring(eq == "=" and ("mes(" .. code .. ")") or code)
+        if not chunk then
+            log("V7 compile error", show(code), err)
+            return ""
+        end
+        setfenv(chunk, env)
+        local ran, e = pcall(chunk)
+        log("V7 run", show(code), ran, ran and show(table.concat(out)) or e)
+        return table.concat(out)
+    end)
 end
 log("load text", show(text))
 

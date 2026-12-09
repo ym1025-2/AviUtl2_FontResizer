@@ -4,9 +4,11 @@
 --check@dolog:ログ出力,1
 
 -- docs/SPEC.md 9章の検証項目(V1〜V10)を確認するためのスクリプト。
--- テキストオブジェクトの先頭のフィルタ効果として追加する。結果はログに "[FontResizer_probe]" 付きで出力する。
+-- テキストオブジェクトの先頭のフィルタ効果として追加する。
+-- 結果はログ(@info)と、スクリプトフォルダの FontResizer_probe.log (ioが使える場合) に出力する。
 
 local TAG = "[FontResizer_probe]"
+local LOG_FILE = (obj.getinfo("script_path") or "") .. "\\FontResizer_probe.log"
 
 local function show(v)
     if type(v) == "string" then
@@ -22,6 +24,17 @@ local function log(...)
         parts[#parts + 1] = tostring((select(i, ...)))
     end
     print(unpack(parts))
+    if not io then
+        -- ログファイルには既定でエラーのみ記録されるため
+        parts[1] = "@error"
+        print(unpack(parts))
+    else
+        local f = io.open(LOG_FILE, "a")
+        if f then
+            f:write(table.concat(parts, " ", 2), "\n")
+            f:close()
+        end
+    end
 end
 
 local function log_obj(label)
@@ -56,7 +69,8 @@ local function to_bool(v)
 end
 
 log("========== frame=" .. obj.frame .. " time=" .. obj.time .. " mode=" .. mode .. " ==========")
-log("version", obj.getinfo("version"), "filter", obj.getinfo("filter"))
+log("version", obj.getinfo("version"), "filter", obj.getinfo("filter"), "io", type(io))
+log("script_path", obj.getinfo("script_path"))
 log("multi_object", obj.getoption("multi_object"), "index", obj.index, "num", obj.num)
 log("script_name(-1)", show(obj.getoption("script_name", -1)))
 

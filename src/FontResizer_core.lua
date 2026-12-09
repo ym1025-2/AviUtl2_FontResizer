@@ -23,6 +23,21 @@ local CATEGORY_RANGES = {
 
 local LONG_VOWEL = { [0x30FC] = true, [0xFF70] = true }
 
+-- 直前の文字と一体で表示される文字 (結合文字・異体字セレクタ等)。直前の文字と分割しない
+local ATTACHED = {
+    0x0300, 0x036F,     -- 結合用ダイアクリティカルマーク
+    0x1AB0, 0x1AFF, 0x1DC0, 0x1DFF,
+    0x200C, 0x200D,     -- ゼロ幅非接合子・接合子
+    0x20D0, 0x20FF,     -- 記号用結合文字 (キーキャップ U+20E3 等)
+    0x3099, 0x309A,     -- 結合用濁点・半濁点
+    0xFE00, 0xFE0F,     -- 異体字セレクタ
+    0xFE20, 0xFE2F,
+    0x1F3FB, 0x1F3FF,   -- 絵文字の肌の色
+    0xE0020, 0xE007F,   -- タグ文字 (旗の絵文字等)
+    0xE0100, 0xE01EF,   -- 異体字セレクタ (IVS)
+}
+local ZWJ = 0x200D
+
 local function in_ranges(cp, ranges)
     for i = 1, #ranges, 2 do
         if ranges[i] <= cp and cp <= ranges[i + 1] then
@@ -112,10 +127,12 @@ end
 --[[
     テキストをトークン列に分割する。各トークンは { kind = 種別, text = 元の文字列 [, cp = コードポイント] }
     kind: "char" / "newline" / "sep"(</>) / "ruby"(<!…>) / "size"(<s…>) / "emoji"(<&…>) / "script"(<?…?>) / "tag"(その他)
+    結合文字等は直前の文字のトークンに含める (cp は先頭の文字)
 ]]
 function M.tokenize(text)
     local tokens = {}
     local i, n = 1, #text
+    local join_next = false     -- ZWJ の次の文字も直前の文字と一体にする
     while i <= n do
         local c = sub(text, i, i)
         local last, kind
@@ -131,8 +148,19 @@ function M.tokenize(text)
             i = i + 1
         else
             local cp, len = decode(text, i)
-            tokens[#tokens + 1] = { kind = "char", text = sub(text, i, i + len - 1), cp = cp }
+            local ch = sub(text, i, i + len - 1)
+            local prev = tokens[#tokens]
+            if prev and (prev.kind == "char" or prev.kind == "emoji") and (join_next or in_ranges(cp, ATTACHED)) then
+                prev.text = prev.text .. ch
+                join_next = (cp == ZWJ)
+            else
+                tokens[#tokens + 1] = { kind = "char", text = ch, cp = cp }
+                join_next = false
+            end
             i = i + len
+        end
+        if last or c == "\n" or c == "\r" then
+            join_next = false
         end
     end
     return tokens

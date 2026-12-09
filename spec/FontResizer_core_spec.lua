@@ -4,6 +4,24 @@ local function cp(ch)
     return core.tokenize(ch)[1].cp
 end
 
+-- コードポイントをUTF-8の文字列にする
+local function u(...)
+    local s = {}
+    for _, c in ipairs({ ... }) do
+        if c < 0x80 then
+            s[#s + 1] = string.char(c)
+        elseif c < 0x800 then
+            s[#s + 1] = string.char(0xC0 + math.floor(c / 0x40), 0x80 + c % 0x40)
+        elseif c < 0x10000 then
+            s[#s + 1] = string.char(0xE0 + math.floor(c / 0x1000), 0x80 + math.floor(c / 0x40) % 0x40, 0x80 + c % 0x40)
+        else
+            s[#s + 1] = string.char(0xF0 + math.floor(c / 0x40000), 0x80 + math.floor(c / 0x1000) % 0x40,
+                0x80 + math.floor(c / 0x40) % 0x40, 0x80 + c % 0x40)
+        end
+    end
+    return table.concat(s)
+end
+
 local function rates(t)
     local r = {}
     for _, cat in ipairs(core.CATEGORIES) do
@@ -66,6 +84,47 @@ describe("tokenize", function()
     it("制御文字として成立しない < は通常文字", function()
         assert.are.same({ "char:<", "char:x", "char:>" }, kinds("<x>"))
         assert.are.same({ "char:<", "char:s", "char:1" }, kinds("<s1"))
+    end)
+
+    describe("直前の文字と一体で表示される文字", function()
+        local function texts(text)
+            local t = {}
+            for _, tok in ipairs(core.tokenize(text)) do
+                t[#t + 1] = tok.text
+            end
+            return t
+        end
+
+        it("異体字セレクタ (IVS) は漢字に含める", function()
+            local toks = core.tokenize(u(0x845B, 0xE0100) .. "あ")
+            assert.are.same({ u(0x845B, 0xE0100), "あ" }, texts(u(0x845B, 0xE0100) .. "あ"))
+            assert.are.equal(0x845B, toks[1].cp)
+        end)
+
+        it("結合用濁点・結合用アクセントは直前の文字に含める", function()
+            assert.are.same({ u(0x30AB, 0x3099) }, texts(u(0x30AB, 0x3099)))
+            assert.are.same({ u(0x65, 0x301), "x" }, texts(u(0x65, 0x301) .. "x"))
+        end)
+
+        it("キーキャップ・肌の色・ZWJで繋がる絵文字は1文字", function()
+            assert.are.same({ u(0x23, 0xFE0F, 0x20E3) }, texts(u(0x23, 0xFE0F, 0x20E3)))
+            assert.are.same({ u(0x1F44D, 0x1F3FD) }, texts(u(0x1F44D, 0x1F3FD)))
+            local family = u(0x1F468, 0x200D, 0x1F469, 0x200D, 0x1F467)
+            assert.are.same({ family, "a" }, texts(family .. "a"))
+        end)
+
+        it("絵文字の制御文字の後の異体字セレクタも含める", function()
+            assert.are.same({ "<&x>" .. u(0xFE0F) }, texts("<&x>" .. u(0xFE0F)))
+        end)
+
+        it("先頭や制御文字・改行の直後では単独の文字", function()
+            assert.are.same({ u(0x3099), "<#red>", u(0x301), "\n", u(0xFE0F) },
+                texts(u(0x3099) .. "<#red>" .. u(0x301) .. "\n" .. u(0xFE0F)))
+        end)
+
+        it("ZWJの後でも改行を挟めば繋げない", function()
+            assert.are.same({ u(0x1F468, 0x200D), "\n", "a" }, texts(u(0x1F468, 0x200D) .. "\na"))
+        end)
     end)
 
     it("不正なUTF-8は1バイトずつ文字にする", function()
@@ -165,6 +224,15 @@ describe("transform", function()
         local out, changed = transform("漢あ字", { hira = 0 })
         assert.is_true(changed)
         assert.are.equal("漢字", out)
+    end)
+
+    it("結合文字等の前にはサイズ指定を挿入しない", function()
+        local ivs = u(0x845B, 0xE0100)
+        assert.are.equal("<s60>" .. ivs .. "<s40>あ", (transform(ivs .. "あ", { kanji = 1.5, other = 0.5 })))
+        local ga = u(0x30AB, 0x3099)
+        assert.are.equal("<s20>" .. ga, (transform(ga, { kata = 0.5 })))
+        local keycap = u(0x23, 0xFE0F, 0x20E3)
+        assert.are.equal("<s20>" .. keycap, (transform(keycap, { symbol = 0.5, other = 2 })))
     end)
 
     it("絵文字の制御文字はその他の倍率", function()

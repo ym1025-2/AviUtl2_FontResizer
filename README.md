@@ -27,3 +27,13 @@ luacheck src spec       # 静的解析
 ```
 
 ※ Windowsのコマンドライン引数はANSIコードページで渡されるため、日本語を含むLuaコードは `luajit -e` ではなくUTF-8のファイルに書いて実行してください。
+
+### AviUtl2への配置
+
+```powershell
+.\tools\deploy.ps1                # script\*.anm2, src\*.lua を Script\FontResizer\ へ配置
+.\tools\deploy.ps1 -Probe         # 実機検証用スクリプト (probe\) を配置
+.\tools\deploy.ps1 -Probe -Remove # 配置したファイルを削除
+```
+
+新しいスクリプトの追加や設定項目の変更を反映するには AviUtl2 の再起動が必要です。

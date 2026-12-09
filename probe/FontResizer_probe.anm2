@@ -1,0 +1,129 @@
+--label:装飾
+--information:FontResizer 実機検証用 (開発用)
+--select@mode:検証モード=1,何もしない=0,元テキストを再描画=1,サイズ混在テスト=2,ふりがなテスト=3
+--check@dolog:ログ出力,1
+
+-- docs/SPEC.md 9章の検証項目(V1〜V10)を確認するためのスクリプト。
+-- テキストオブジェクトの先頭のフィルタ効果として追加する。結果はログに "[FontResizer_probe]" 付きで出力する。
+
+local TAG = "[FontResizer_probe]"
+
+local function show(v)
+    if type(v) == "string" then
+        return string.format("%q", v) .. "(string)"
+    end
+    return tostring(v) .. "(" .. type(v) .. ")"
+end
+
+local function log(...)
+    if not dolog then return end
+    local parts = { "@info", TAG }
+    for i = 1, select("#", ...) do
+        parts[#parts + 1] = tostring((select(i, ...)))
+    end
+    print(unpack(parts))
+end
+
+local function log_obj(label)
+    log(label, "w=" .. obj.w, "h=" .. obj.h, "cx=" .. obj.cx, "cy=" .. obj.cy,
+        "ox=" .. obj.ox, "oy=" .. obj.oy, "zoom=" .. obj.zoom, "sx=" .. obj.sx, "alpha=" .. obj.alpha)
+end
+
+local DECORATION = {
+    ["標準文字"] = 0, ["影付き文字"] = 1, ["影付き文字(薄)"] = 2, ["縁取り文字"] = 3,
+    ["縁取り文字(細)"] = 4, ["縁取り文字(太)"] = 5, ["縁取り文字(角)"] = 6,
+}
+local ALIGN = {
+    ["左寄せ[上]"] = 0, ["中央揃え[上]"] = 1, ["右寄せ[上]"] = 2,
+    ["左寄せ[中]"] = 3, ["中央揃え[中]"] = 4, ["右寄せ[中]"] = 5,
+    ["左寄せ[下]"] = 6, ["中央揃え[下]"] = 7, ["右寄せ[下]"] = 8,
+    ["縦書 上寄[右]"] = 9, ["縦書 中央[右]"] = 10, ["縦書 下寄[右]"] = 11,
+    ["縦書 上寄[中]"] = 12, ["縦書 中央[中]"] = 13, ["縦書 下寄[中]"] = 14,
+    ["縦書 上寄[左]"] = 15, ["縦書 中央[左]"] = 16, ["縦書 下寄[左]"] = 17,
+}
+local KEYS = {
+    "テキスト", "サイズ", "字間", "行間", "表示速度", "フォント", "文字色", "影・縁色",
+    "文字装飾", "文字揃え", "B", "I", "文字毎に個別オブジェクト", "自動スクロール",
+}
+
+local function to_color(v)
+    if type(v) == "string" then return tonumber(v, 16) end
+    return v
+end
+
+local function to_bool(v)
+    return v == true or tonumber(v) == 1
+end
+
+log("========== frame=" .. obj.frame .. " time=" .. obj.time .. " mode=" .. mode .. " ==========")
+log("version", obj.getinfo("version"), "filter", obj.getinfo("filter"))
+log("multi_object", obj.getoption("multi_object"), "index", obj.index, "num", obj.num)
+log("script_name(-1)", show(obj.getoption("script_name", -1)))
+
+-- V8: requireで読み込めるモジュールの配置場所
+for _, name in ipairs({ "FontResizer_probe_root", "FontResizer_probe_sub" }) do
+    local ok, m = pcall(require, name)
+    log("V8 require", name, ok, ok and m.where or m)
+end
+log("V8 package.path", package.path)
+
+-- V2: テキストオブジェクトの設定値
+local v = {}
+for _, key in ipairs(KEYS) do
+    v[key] = obj.getvalue("テキスト", key)
+    log("V2 getvalue", key, show(v[key]))
+end
+
+if mode == 0 then
+    log_obj("V5 original")
+    return
+end
+
+local size = tonumber(v["サイズ"]) or 34
+local speed = tonumber(v["表示速度"]) or 0
+local align = ALIGN[v["文字揃え"]] or tonumber(v["文字揃え"]) or 0
+obj.setfont(v["フォント"] or "", size, DECORATION[v["文字装飾"]] or tonumber(v["文字装飾"]) or 0,
+    to_color(v["文字色"]) or 0xffffff, to_color(v["影・縁色"]) or 0x000000,
+    to_bool(v["B"]), to_bool(v["I"]), tonumber(v["字間"]) or 0, tonumber(v["行間"]) or 0)
+log("getfont", obj.getfont())
+
+-- V4: 小数サイズ・相対サイズの指定が効くか (同じ文字列の横幅を比較)
+local run = string.rep("あ", 20)
+for _, tag in ipairs({ "<s31>", "<s31.5>", "<s32>", "<s*0.5>", "<s" .. size * 0.5 .. ">" }) do
+    log("V4 layout", tag, pcall(obj.load, "text.layout", tag .. run))
+end
+
+local text
+if mode == 1 then
+    text = v["テキスト"] or ""
+elseif mode == 2 then
+    local half = size * 0.5
+    text = table.concat({
+        "A:あア漢Ag<s*0.5>あア漢Ag<s>あア",
+        "B:ああ<s" .. half .. ">ああgy<s>ああ",
+        "C:<?mes('MES_OK')?><?print('@info','" .. TAG .. " V7 script in obj.load executed')?>",
+    }, "\n")
+else
+    local half = size * 0.5
+    text = table.concat({
+        "A:</>漢字<!>かんじ</>",
+        "B:</><s" .. half .. ">漢字<!>かんじ<s></>",
+        "C:</>漢字<!><s" .. half .. ">かんじ<s></>",
+        "D:</>漢字<!+>かんじ</>",
+    }, "\n")
+end
+log("load text", show(text))
+
+log_obj("V6 before load")
+log("V5 layout", pcall(obj.load, "text.layout", text, nil, nil, align))
+
+-- V1: テキストオブジェクトのフィルタ効果から obj.load("text") が使えるか
+local called, ok
+if speed > 0 then
+    called, ok = pcall(obj.load, "text", text, speed, obj.time, align)
+else
+    called, ok = pcall(obj.load, "text", text, nil, nil, align)
+end
+log("V1 obj.load", called and "returned" or "raised error", show(ok))
+log_obj("V6 after load")
+log("V9 script_time(ms)", obj.getinfo("script_time"))

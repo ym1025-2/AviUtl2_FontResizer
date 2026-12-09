@@ -7,5 +7,7 @@
         "RGB", "HSV", "OR", "AND", "XOR", "SHIFT", "rotation",
         "mes", "rand", "rand1", "debug_print"
     ],
+    "workspace.library": ["${3rd}/busted/library", "${3rd}/luassert/library"],
+    "workspace.checkThirdParty": false,
     "workspace.ignoreDir": [".au2_spec", ".ref"]
 }

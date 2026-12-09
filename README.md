@@ -22,8 +22,8 @@ LuaRocksのツールは `%USERPROFILE%\.luarocks\bin` に入るので、ユー�
 ### コマンド
 
 ```powershell
-busted                  # テスト実行 (spec/*_spec.lua, src/をrequireパスに追加)
-luacheck src spec       # 静的解析
+busted                           # テスト実行 (spec/*_spec.lua, src/をrequireパスに追加)
+luacheck src spec script probe   # 静的解析 (.anm2 も対象)
 ```
 
 ※ Windowsのコマンドライン引数はANSIコードページで渡されるため、日本語を含むLuaコードは `luajit -e` ではなくUTF-8のファイルに書いて実行してください。

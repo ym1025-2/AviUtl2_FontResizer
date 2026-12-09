@@ -1,0 +1,66 @@
+--label:装飾
+--information:FontResizer v0.1.0 (文字種ごとに文字サイズを変更)
+--require:2012101
+--track@kanji:漢字%,0,400,100,0.1
+--track@hira:ひらがな%,0,400,100,0.1
+--track@kata:カタカナ%,0,400,100,0.1
+--track@latin:英字%,0,400,100,0.1
+--track@num:数字%,0,400,100,0.1
+--track@symbol:記号%,0,400,100,0.1
+--track@other:その他%,0,400,100,0.1
+--string@direct:直接指定,""
+--track@direct_rate:直接指定%,0,400,100,0.1
+
+-- テキストオブジェクトの先頭のフィルタ効果として使用する (仕様: docs/SPEC.md)
+
+local core = require("FontResizer_core")
+
+local DECORATION = {
+    ["標準文字"] = 0, ["影付き文字"] = 1, ["影付き文字(薄)"] = 2, ["縁取り文字"] = 3,
+    ["縁取り文字(細)"] = 4, ["縁取り文字(太)"] = 5, ["縁取り文字(角)"] = 6,
+}
+local ALIGN = {
+    ["左寄せ[上]"] = 0, ["中央揃え[上]"] = 1, ["右寄せ[上]"] = 2,
+    ["左寄せ[中]"] = 3, ["中央揃え[中]"] = 4, ["右寄せ[中]"] = 5,
+    ["左寄せ[下]"] = 6, ["中央揃え[下]"] = 7, ["右寄せ[下]"] = 8,
+    ["縦書 上寄[右]"] = 9, ["縦書 中央[右]"] = 10, ["縦書 下寄[右]"] = 11,
+    ["縦書 上寄[中]"] = 12, ["縦書 中央[中]"] = 13, ["縦書 下寄[中]"] = 14,
+    ["縦書 上寄[左]"] = 15, ["縦書 中央[左]"] = 16, ["縦書 下寄[左]"] = 17,
+}
+
+local function value(key)
+    return obj.getvalue("テキスト", key)
+end
+
+local function to_color(v, default)
+    if type(v) == "string" then
+        return tonumber(v, 16) or default
+    end
+    return v or default
+end
+
+-- テキストオブジェクト以外・個別オブジェクト・スクリプトを含むテキストは対象外 (SPEC 3章・8章)
+local text = value("テキスト")
+if type(text) ~= "string" or obj.getoption("multi_object") or core.has_script(text) then
+    return
+end
+
+local size = tonumber(value("サイズ")) or 0
+local out, changed = core.transform(text, {
+    size = size,
+    rates = {
+        kanji = kanji / 100, hira = hira / 100, kata = kata / 100, latin = latin / 100,
+        num = num / 100, symbol = symbol / 100, other = other / 100,
+    },
+    direct = direct or "",
+    direct_rate = direct_rate / 100,
+})
+if not changed then
+    return
+end
+
+obj.setfont(value("フォント") or "", size, DECORATION[value("文字装飾")] or 0,
+    to_color(value("文字色"), 0xffffff), to_color(value("影・縁色"), 0x000000),
+    tonumber(value("B")) == 1, tonumber(value("I")) == 1,
+    tonumber(value("字間")) or 0, tonumber(value("行間")) or 0)
+obj.load("text", out, tonumber(value("表示速度")) or 0, obj.time, ALIGN[value("文字揃え")] or 0)
